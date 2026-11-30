@@ -1,0 +1,6 @@
+{
+  "name": "Saffron & Ember — Restaurant QR Ordering & Billing",
+  "description": "Mobile-first dine-in QR ordering, geofenced table sessions, kitchen display, waiter billing, dynamic UPI QR & cash settlement system.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

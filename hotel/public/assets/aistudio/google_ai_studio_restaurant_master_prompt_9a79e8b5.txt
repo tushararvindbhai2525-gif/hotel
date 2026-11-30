@@ -1,0 +1,232 @@
+GOOGLE AI STUDIO MASTER BUILD PROMPT
+
+You are a senior full-stack product engineer, solution architect, database designer, security engineer and UI/UX designer. Build a complete, working, mobile-first restaurant QR ordering, waiter bill and payment management web application. Do not create only a static design or frontend mockup. Implement persistent database storage, server-side validation, authentication, role permissions, real-time dashboards and all core workflows described below.
+
+### 1. Product identity
+
+Product name: Restaurant QR Ordering & Table Billing System.
+Market: India. Currency: INR (₹). Default timezone: Asia/Kolkata.
+Build a single-restaurant MVP with a multi-restaurant-ready data model (`restaurantId` on all business records). Use React + TypeScript for the web app, the Node.js server runtime for trusted APIs and webhooks, Firebase Authentication for staff accounts, Cloud Firestore for persistent data and realtime subscriptions, and Firebase Storage/Google Cloud Storage for images where available. Use Firebase Admin SDK only on the server for privileged database actions. Use a clean repository/service architecture so database and payment provider implementations can be replaced later.
+
+### 2. Critical business workflow — follow exactly
+
+A. Customer scans the unique QR code attached to a restaurant table. The URL identifies the restaurant and table and contains an unguessable QR token. Validate the token on the server.
+
+B. Customer opens the menu, selects food, variants, add-ons, quantities and special instructions, then enters name and mobile number. The customer may place more than one order during the same table visit.
+
+C. Before an order is submitted, verify both the table QR token and an active short-lived on-premises ordering session. Use browser geolocation and backend geofence validation. The menu may be browsed outside the restaurant, but order creation must be rejected outside the permitted area or without a valid session. A staff-issued, one-time, table-bound approval code is the fallback for GPS permission/accuracy problems. Be honest in UI copy: GPS may be inaccurate or spoofed; QR + geofence is an anti-abuse measure, not absolute physical-presence proof. Never track a customer continuously.
+
+D. When the customer taps Place Order, create/reuse the table's active session atomically (so concurrent devices cannot create duplicate active sessions), create an order with status NEW, link it to that session, and notify owner and kitchen dashboards in real time. **Do not ask for payment, do not show online/cash payment selection and do not collect money at food-order checkout.** This is a mandatory product rule.
+
+E. Allow multiple orders in the same table session. The customer can see a safe session summary. All orders are kept separately for kitchen workflows but will later be grouped into one final table bill.
+
+F. After finishing, customer taps Request Bill. Create one active bill request for the table session and notify waiters and owner in real time. Show “Bill requested; a staff member will visit your table.” Avoid duplicate active requests.
+
+G. Waiter accepts the request, visits table, reviews all billable orders in the session, then generates one final itemized bill. The server snapshots line items, names, prices, quantities, add-ons, taxes, charges and total. Bill is immutable after issue. Once issued, block new customer orders for that session. If an extra order is required, authorized staff must void/reopen with a reason and audit it, then generate a replacement bill.
+
+H. The waiter presents/prints the final bill with a **dynamic, bill-specific UPI payment QR** for the exact amount. Integrate through a configurable payment-provider adapter. Do not fabricate a QR or assume a generic static UPI QR is verified. Payment provider account, API keys and webhook secrets must be supplied by the restaurant owner/developer through server-side Secrets. If credentials are missing, show an explicit sandbox/demo state and never claim money was collected.
+
+I. The customer can settle the final bill by UPI/online QR or cash. For UPI, verify the signed payment webhook or fetch status server-to-server before marking paid. Never trust a client redirect or screenshot. For cash, only authorized waiter/cashier can record the cash as received, with their UID, timestamp and audit log. For MVP require full payment in one method; do not implement split payment unless asked later.
+
+J. After full settlement, mark bill PAID and table session PAID_AWAITING_CLOSE. Waiter confirms table cleared and closes it. Only then make the table session CLOSED and available for the next visit.
+
+### 3. User roles
+
+Implement role-based access for:
+- OWNER: full access.
+- MANAGER: operational management based on permissions.
+- WAITER: view tables, orders and bill requests; accept bill request; generate/print bill; show payment QR; record cash if allowed; close paid sessions.
+- KITCHEN: view order ticket details and update NEW → ACCEPTED → PREPARING → READY only.
+- CASHIER: view bills/payments and confirm cash receipt; no menu price editing by default.
+- CUSTOMER: anonymous table-scoped guest session; no admin access.
+
+Use Firebase Authentication for staff. Store staff-to-restaurant membership and role in server-controlled records or custom claims issued only by trusted server code. Never accept a role or restaurantId from the browser without checking it against authenticated identity and server data. Do not provide an open public owner signup. Seed or document a secure first-owner bootstrap method using environment configuration or a one-time server-side setup action; do not hardcode an owner password.
+
+### 4. Required screens
+
+CUSTOMER:
+- Restaurant/table menu page with restaurant logo, name and Table number.
+- Category filter and item search.
+- Food item detail modal/page with variants, add-ons, price and special instructions.
+- Cart with quantity edits, remove item and calculated display total.
+- Customer name/mobile form.
+- Location verification state (checking, verified, outside, denied, inaccurate, retry, ask staff).
+- Order confirmation and order tracking.
+- Table-session summary with multiple orders and Request Bill button.
+- Bill request status.
+- Final issued bill page with itemization, total, UPI QR/payment state or cash instructions.
+- Payment confirmation/receipt state.
+
+OWNER/ADMIN:
+- Secure login.
+- Dashboard overview with today orders, open tables, bill requests, bills pending payment, gross bill value, collected income, cash collected, online collected, pending cash, refunds and best sellers.
+- Live order management with search/filter/detail/status controls.
+- Table and table-session management.
+- QR code management: create, download, print, revoke/regenerate.
+- Menu categories CRUD.
+- Menu item CRUD with photos, price, variants, add-ons, food type, availability and sold-out toggle.
+- Bill request management and waiter assignment.
+- Bill and payment management, reconciliation and reprint.
+- Customer list/search/profile/order history.
+- Staff management and roles.
+- Daily/weekly/monthly reports with CSV export and print/PDF-friendly view.
+- Restaurant settings: profile, opening hours, timezone, taxes/charges, geofence and payment integration status.
+- Audit log.
+
+WAITER:
+- Mobile-friendly dashboard.
+- New/unassigned and assigned bill requests.
+- Table details and all orders in session.
+- Accept/assign request.
+- Generate final bill.
+- Print bill (A4 and 80mm thermal-friendly layout).
+- Create/show dynamic payment QR through provider adapter.
+- Record cash received if permission allows.
+- View settlement status and close paid session.
+
+KITCHEN:
+- Large order cards grouped by NEW, PREPARING and READY.
+- Table/order number, time, item quantity, variants/add-ons and special instructions.
+- Controls for allowed preparation transitions.
+- Real-time updates and optional sound/in-app alert.
+
+### 5. Design system
+
+Create a premium, modern, clean restaurant SaaS interface. Use warm neutral background surfaces, dark readable typography and one restrained accent color. Use consistent spacing, clear section hierarchy, subtle borders and shadows, rounded cards, well-designed tables, useful status chips and polished icons. Avoid generic clutter, giant gradients and excessive decorative cards. Customer and waiter screens must be mobile-first with large touch targets. Owner dashboard must work beautifully on desktop/tablet and remain usable on mobile. Include loading, empty, success, error, offline and permission-denied states. Use accessible contrast, semantic HTML, keyboard focus and responsive layouts.
+
+### 6. Required database collections / logical model
+
+Use Firestore with restaurant scope. Create and document collections/documents for:
+- restaurants
+- staff/users (restaurant membership + role)
+- tables
+- QR token hashes/versions
+- menuCategories
+- menuItems (including variants/add-ons)
+- customers
+- tableSessions
+- orders and order items / snapshots
+- billRequests
+- bills and immutable bill line snapshots
+- payments/payment attempts
+- locationChecks
+- auditLogs
+
+All business documents must contain `restaurantId` or be nested under restaurant path. Include createdAt/updatedAt server timestamps. Store currency values as integer paise, never floating-point rupees. Store item-name, price, add-on and tax snapshots for orders and bills so historical records cannot change when menu/settings change. Use normalized phone numbers for customer lookup. Add indexes needed for dashboard filters and status/time queries.
+
+Use these main states:
+- Order: NEW, ACCEPTED, PREPARING, READY, SERVED, COMPLETED, CANCELLED, VOIDED.
+- Table session: OPEN, BILL_REQUESTED, BILL_ASSIGNED, BILL_ISSUED, PAID_AWAITING_CLOSE, CLOSED, VOIDED.
+- Bill request: REQUESTED, ACCEPTED, IN_PROGRESS, BILL_ISSUED, CANCELLED, COMPLETED.
+- Bill: DRAFT, ISSUED, PAID, VOID, CANCELLED, REFUND_PENDING, REFUNDED.
+- Payment: CREATED, PENDING, SUCCEEDED, FAILED, EXPIRED, REFUND_PENDING, REFUNDED, CASH_RECORDED.
+
+Do not let the browser choose arbitrary status values. Implement server-side state-transition validation.
+
+### 7. Essential data and money rules
+
+- Customer name and mobile are captured at order placement. Email optional.
+- Multiple customer devices may place orders into one table session; keep each order attribution but do not expose other diners' phone numbers to customer browsers.
+- Server calculates all prices and totals. Never trust cart totals from browser.
+- Use price snapshots in order and bill records.
+- Configure tax rates/charges in restaurant settings; never hardcode GST rates.
+- Display tax components only as configured by the owner.
+- Use deterministic integer-paise math and rounding.
+- A table bill combines every billable order in the table session.
+- Cash pending is not collected income.
+- Collected income = verified online payments + staff-confirmed cash − completed refunds.
+- Voids/cancellations are excluded from collected income but visible in reports.
+
+### 8. Location validation implementation
+
+- QR code contains restaurant/table public identifier and an unguessable token; store only token hash server-side.
+- Resolve token on server.
+- Create or reuse one active table session atomically when the first validated order is submitted; ensure concurrent devices at one table cannot create duplicate active sessions.
+- Keep guest session credentials in secure HttpOnly SameSite cookies where supported, not in URL/localStorage.
+- Request browser geolocation only when customer attempts to order or needs to create ordering session.
+- Check accuracy, timestamp, radius or polygon on server.
+- Issue short-lived signed token bound to table, restaurant and guest session.
+- Revalidate every order request.
+- Default to deny if token invalid, location outside, check stale or session expired.
+- On permission denial/poor accuracy show retry and staff-issued one-time code route.
+- Staff code must be single-use, table-bound, short expiry and audit logged.
+- Static QR can be photographed and GPS can be spoofed; explicitly document limitations and support rotating QR as a stronger future option.
+- Do not use IP alone to decide whether user is inside.
+- Do not store a continuous trail of customer coordinates.
+
+### 9. Backend architecture and security
+
+Create Node.js server routes/services for:
+- Public restaurant/menu/table QR resolution.
+- Location verification and short-lived ordering session issuance.
+- Order creation and idempotency.
+- Session summary and Request Bill.
+- Staff authentication/authorization middleware.
+- Order status updates.
+- Bill request assignment.
+- Final bill generation.
+- Payment QR/payment intent creation.
+- Payment provider webhook and server-side verification.
+- Cash payment recording.
+- Bill void/reopen and table closure.
+- Menu/table/staff administration.
+- Reports and exports.
+
+Use Firebase Admin SDK server-side. Firestore security rules must default deny direct client writes to orders, bills, payments, staff roles, cash confirmation, audit logs and sensitive customer data. Allow only narrowly scoped public menu reads and protected guest status reads. Validate every API payload with schemas. Enforce restaurant scoping, role permissions, rate limits and idempotency. Audit important actions.
+
+Keep all secret values in Google AI Studio server-side Secrets/environment variables. Never put payment secrets, webhook secrets or Admin credentials in client code, public Firestore documents, generated QR data or Git history. Add clear setup documentation listing required environment variables using placeholder names, not real secrets.
+
+### 10. Payment provider adapter
+
+Implement an interface with methods such as:
+- `createBillPayment({ billId, billNumber, amountPaise, currency })`
+- `verifyWebhook({ rawBody, headers })`
+- `fetchPaymentStatus({ providerPaymentId })`
+- `refundPayment(...)` (optional/permission protected)
+
+Do not pretend a real payment provider is configured before credentials are added. If credentials are absent, provide an explicit SANDBOX/DEMO mode with a visible banner, simulated test-only outcomes and no real revenue reporting. Never display a fake QR as a genuine payment code. When a provider is configured, its dynamic QR or hosted payment QR must be tied to the exact bill amount and reference. Verify webhook signatures, handle duplicate events and delayed webhooks, and reconcile payment status server-to-server.
+
+### 11. Bill generation and waiter workflow
+
+When Request Bill is pressed, notify waiters in real time and create only one active request. Waiter accepts it, reviews all billable orders and generates final bill. Use a Firestore transaction or safe server-side concurrency guard to prevent two staff members issuing duplicate bills simultaneously. Snapshot bill items, tax, discount and charges. After issue, lock customer ordering for that session. Permit authorized void/reopen only with a reason and audit. Bill printing must have a clean A4 and 80mm format with restaurant details, bill number, date/time, table, item lines, tax breakdown and total. Print view should hide web navigation/buttons.
+
+### 12. Reporting
+
+Create daily, weekly, monthly and custom date reports. Clearly distinguish gross bill value, collected income and pending amount. Online collection must come from verified payment records; cash from confirmed cash records; refunds reduce net collections. Exclude cancelled/voided/unpaid items from collected income. Provide date filters and CSV export. PDF can be browser print-to-PDF if a dedicated PDF backend is not available; label it clearly.
+
+### 13. Reliability and edge cases
+
+Handle invalid/expired QR, inactive table, restaurant closed, poor GPS, denied GPS, stale location session, out-of-geofence, sold-out item, price changes, duplicate submit, multiple devices at one table, multiple orders, duplicate Request Bill, additional order during bill request, new order after bill issue, waiter reassignment, expired QR payment, failed payment, delayed/duplicate webhook, browser closed after payment, duplicate payment, partial cash entered, unauthorized cash confirm, table paid but not cleared, network interruption and owner tax/menu changes during an active session.
+
+### 14. Build quality requirements
+
+- Implement all core pages and workflows; do not leave inert buttons or fake navigation.
+- No placeholder lorem ipsum in main screens; use realistic sample/demo records clearly labelled.
+- Seed development data only through a safe seed script or protected setup action.
+- Keep components modular and typed.
+- Include form validation, success/error notifications and confirmation dialogs.
+- Add loading and empty states.
+- Add README with architecture, setup, Firebase configuration, environment variable names, payment adapter setup, seed/demo data instructions, security rules and deployment steps.
+- Add Firestore indexes and security rules files.
+- Add tests for monetary calculations, state transitions, authorization, duplicate requests and payment webhook idempotency.
+- Run typecheck/build/tests, fix all errors and inspect the app in preview before declaring completion.
+
+### 15. Build sequence
+
+Work in manageable stages while keeping the whole architecture in mind:
+1. Create project architecture, theme and routes; enable Firebase and verify Firestore/Auth connection.
+2. Implement staff authentication, roles and restaurant settings.
+3. Implement menu management and public customer menu.
+4. Implement table/QR, geofence and guest ordering session.
+5. Implement cart, order creation and real-time owner/kitchen screens.
+6. Implement table sessions and Request Bill workflow.
+7. Implement waiter dashboard, final bill generation and print layouts.
+8. Implement payment adapter, dynamic QR integration boundary, webhook verification and cash recording.
+9. Implement customer management, reports, audit logs and settings.
+10. Add security rules, indexes, tests, README and deployment readiness.
+
+Do not stop after creating the dashboard UI. Persist all core data in Firestore and use server routes for privileged mutations. If an external provider credential or merchant account is missing, implement the adapter boundary and clearly mark integration as not configured; do not fabricate success.
+
+First, inspect the available AI Studio project capabilities and create the application foundation. Then build the complete MVP. At the end, report which features are fully implemented, which require external credentials, any deployment configuration still needed, and the tests actually run. Do not claim a test passed unless it was executed.
+
+--- END MASTER PROMPT 
